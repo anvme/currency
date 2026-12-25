@@ -1,6 +1,6 @@
 # Currency Exchange Rates API
 
-Automated exchange rate aggregator providing USD-based rates for fiat currencies and major cryptocurrencies (Bitcoin, Solana & Ethereum). Updates every ~20 minutes via GitHub Actions.
+Automated exchange rate aggregator providing USD-based rates for fiat currencies and major cryptocurrencies (Bitcoin, Solana & Ethereum). Updates several times a day via GitHub Actions.
 
 ## 🔡 API Endpoint
 
@@ -23,6 +23,7 @@ https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json
   "updated": "2025-10-28T20:10:29.665Z",
   "base": "USD",
   "fiatDate": "2025-10-28",
+  "otherFiatDate": "2025-10-28",
   "rates": {
     "USD": 1,
     "EUR": 0.927,
@@ -32,6 +33,12 @@ https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json
     "SOL": 194.25,
     "BTC": 113154.6,
     "ETH": 4025.1
+  },
+  "symbols": {
+    "USD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    ...
   }
 }
 ```
@@ -41,7 +48,9 @@ https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json
 - **`updated`**: ISO 8601 timestamp of when the data was last refreshed
 - **`base`**: Base currency for all rates is USD
 - **`fiatDate`**: Date of fiat currency rates from European Central Bank
+- **`otherFiatDate`**: Date of the fiat rates that ECB does not publish (the oldest one, if they differ). They come from the central banks of Ukraine and Russia, and are checked against US Treasury data. A currency is left out if it has no recent rate, and this field is missing if none of them has
 - **`rates`**: Object containing all exchange rates where `1 USD = X units` of target currency
+- **`symbols`**: The usual short symbol of each currency in `rates`
 
 ### Currency Codes Explained
 
@@ -75,13 +84,61 @@ https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json
 - **IDR** - Indonesian Rupiah
 - **HUF** - Hungarian Forint
 - **RON** - Romanian Leu
-- **BGN** - Bulgarian Lev
 - **ISK** - Icelandic Króna
+
+**Fiat Currencies from the Central Banks of Ukraine and Russia:**
+- **RUB** - Russian Ruble
+- **UAH** - Ukrainian Hryvnia
+- **AED** - United Arab Emirates Dirham
+- **AMD** - Armenian Dram
+- **AZN** - Azerbaijani Manat
+- **BDT** - Bangladeshi Taka
+- **BHD** - Bahraini Dinar
+- **BOB** - Bolivian Boliviano
+- **BYN** - Belarusian Ruble
+- **DZD** - Algerian Dinar
+- **EGP** - Egyptian Pound
+- **ETB** - Ethiopian Birr
+- **GEL** - Georgian Lari
+- **KGS** - Kyrgyzstani Som
+- **KZT** - Kazakhstani Tenge
+- **LBP** - Lebanese Pound
+- **MDL** - Moldovan Leu
+- **MNT** - Mongolian Tugrik
+- **NGN** - Nigerian Naira
+- **OMR** - Omani Rial
+- **QAR** - Qatari Riyal
+- **RSD** - Serbian Dinar
+- **SAR** - Saudi Riyal
+- **TJS** - Tajikistani Somoni
+- **TMT** - Turkmenistani Manat
+- **TND** - Tunisian Dinar
+- **UZS** - Uzbekistani Som
+- **VND** - Vietnamese Dong
 
 **Cryptocurrencies:**
 - **BTC** - Bitcoin
 - **SOL** - Solana
 - **ETH** - Ethereum
+
+### Currency Symbols
+
+`latest.json` already includes the usual symbols. Several currencies share one, such as `$`, so a separate file also has a unique version of each:
+
+```
+https://cdn.jsdelivr.net/gh/anvme/currency@main/symbols.json
+```
+
+```json
+"USD": {"symbol": "$", "unique": "$"},
+"CAD": {"symbol": "$", "unique": "CA$"},
+"SEK": {"symbol": "kr", "unique": "SEK"}
+```
+
+- **`symbol`**: The usual short symbol. Several currencies can share one, such as `$`, `¥` or `kr`
+- **`unique`**: Different for every currency, so use it when showing several together. It is the currency code when no distinct symbol exists
+
+`Ξ` (ETH) and `◎` (SOL) are community conventions, not official currency signs. Arabic symbols such as `د.إ` are written right to left.
 
 ## 💻 Usage Examples
 📚 [Usage Examples](usage-example.md) - JavaScript, Python, Go, Rust, and more!
@@ -89,14 +146,17 @@ https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json
 ## 📊 Update Frequency
 
 - **Fiat currencies:** Daily (weekdays ~4pm) from European Central Bank
-- **Cryptocurrencies:** Every 20 minutes
-- **Workflow runs:** Every 20 minutes via GitHub Actions
+- **Other fiat currencies:** Official daily rates from the National Bank of Ukraine and the Bank of Russia
+- **Cryptocurrencies:** On every workflow run
+- **Workflow runs:** Scheduled every 30 minutes, but GitHub often delays or skips runs, so expect several updates a day. Check `updated` for the exact time
 
 ## 💡 Pro Tips
 
 - **Cache responses** locally to reduce API calls
 - **Implement retry logic** for production applications
-- **Monitor the `updated` field** to ensure data freshness- **Store rates locally** and refresh only when needed (every ~20 min for crypto, daily for fiat)
+- **Monitor the `updated` field** to ensure data freshness
+- **Ignore unknown fields** when parsing, because new ones may be added
+- **Store rates locally** and refresh only when needed
 
 ## 🔒 Rate Limits
 

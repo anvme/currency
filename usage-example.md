@@ -21,6 +21,10 @@ console.log(`$${usdAmount} = €${eurAmount.toFixed(2)}`);
 // Convert from EUR to USD
 const eurToUsd = eurAmount / data.rates.EUR;
 console.log(`€${eurAmount} = $${eurToUsd.toFixed(2)}`);
+
+// Show an amount with its currency symbol
+const code = 'GBP';
+console.log(`${data.symbols?.[code] ?? code} ${(usdAmount * data.rates[code]).toFixed(2)}`);
 ```
 
 </details>
@@ -44,6 +48,11 @@ print(f"Bitcoin: ${data['rates']['BTC']:,.2f}")
 usd_amount = 100
 eur_amount = usd_amount * data['rates']['EUR']
 print(f"${usd_amount} = €{eur_amount:.2f}")
+
+# Show an amount with its currency symbol
+code = 'GBP'
+symbol = data.get('symbols', {}).get(code, code)
+print(f"{symbol} {usd_amount * data['rates'][code]:.2f}")
 
 # Show last updated time
 updated = datetime.fromisoformat(data['updated'].replace('Z', '+00:00'))
@@ -110,7 +119,9 @@ interface CurrencyData {
   updated: string;
   base: string;
   fiatDate: string;
+  otherFiatDate?: string;
   rates: Record<string, number>;
+  symbols?: Record<string, string>;
 }
 
 // Fetch rates with type safety
@@ -495,13 +506,18 @@ data class CurrencyResponse(
     val updated: String,
     val base: String,
     val fiatDate: String,
-    val rates: Map<String, Double>
+    val otherFiatDate: String? = null,
+    val rates: Map<String, Double>,
+    val symbols: Map<String, String> = emptyMap()
 )
+
+// New fields may be added, so ignore the ones this class doesn't know
+private val jsonParser = Json { ignoreUnknownKeys = true }
 
 suspend fun fetchRates(): CurrencyResponse = withContext(Dispatchers.IO) {
     val url = "https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json"
     val json = URL(url).readText()
-    Json.decodeFromString<CurrencyResponse>(json)
+    jsonParser.decodeFromString<CurrencyResponse>(json)
 }
 
 fun convert(amount: Double, fromRate: Double, toRate: Double): Double {
@@ -1850,6 +1866,10 @@ curl -s https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json | jq '.rates
 # Get multiple rates
 curl -s https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json | \
   jq '{EUR: .rates.EUR, GBP: .rates.GBP, BTC: .rates.BTC}'
+
+# Show 100 USD in GBP with its symbol
+curl -s https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json | \
+  jq -r '"\(.symbols.GBP) \(.rates.GBP * 100)"'
 
 # Convert between currencies (50 GBP to JPY)
 curl -s https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json | \
