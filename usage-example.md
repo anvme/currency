@@ -5,8 +5,8 @@
 <summary><strong>JavaScript / Node.js</strong></summary>
 
 ```javascript
-// Fetch rates
-const response = await fetch('https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json');
+// Fetch rates ('no-cache': browsers would otherwise reuse the file for up to 7 days)
+const response = await fetch('https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json', { cache: 'no-cache' });
 const data = await response.json();
 
 // Get specific rate
@@ -126,7 +126,8 @@ interface CurrencyData {
 
 // Fetch rates with type safety
 async function getRates(): Promise<CurrencyData> {
-  const response = await fetch('https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json');
+  // 'no-cache': browsers would otherwise reuse the file for up to 7 days
+  const response = await fetch('https://cdn.jsdelivr.net/gh/anvme/currency@main/latest.json', { cache: 'no-cache' });
   return await response.json();
 }
 

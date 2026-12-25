@@ -27,19 +27,50 @@ jobs:
           git add latest.json
           if git diff --staged --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git commit -m "Update rates - $(date -u +'%Y-%m-%d %H:%M UTC')"
-            git push
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          git commit -m "Update rates - $(date -u +'%Y-%m-%d %H:%M UTC')"
 
+          for attempt in 1 2 3; do
+            if timeout 60 git push; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning::git push failed (attempt $attempt of 3)"
+            sleep $((attempt * 5))
+            # Someone else may have pushed meanwhile. "theirs" keeps the new rates.
+            timeout 60 git pull --rebase -X theirs || git rebase --abort || true
+          done
+          exit 1
+
+      # The rates are already saved here, so a problem only gives a warning.
       - name: Purge JSDelivr CDN cache
         if: steps.commit.outputs.changed == 'true'
         run: |
-          # Purge twice with a gap — jsdelivr is multi-CDN,
-          # propagation takes time and can't be reliably verified
-          curl -sf "https://purge.jsdelivr.net/gh/anvme/currency@main/latest.json" > /dev/null
-          echo "✓ First purge sent"
-          sleep 3
-          curl -sf "https://purge.jsdelivr.net/gh/anvme/currency@main/latest.json" > /dev/null
-          echo "✓ Second purge sent — CDN will propagate within minutes"
+          file="gh/anvme/currency@main/latest.json"
+          expected=$(jq -r .updated latest.json)
+
+          # jsDelivr answers "finished" even if it ignored a too frequent purge
+          purge() {
+            reply=$(curl -sS --max-time 20 "https://purge.jsdelivr.net/$file" | jq -c .paths) || reply=""
+            echo "Purge reply: $reply"
+            jq -e '[.[] | .throttled == false and all(.providers[]; .)] | length > 0 and all' <<< "$reply" > /dev/null 2>&1
+          }
+
+          for attempt in 1 2 3; do
+            purge || true
+            sleep $((attempt * 5))
+            live=$(curl -sS --max-time 20 "https://cdn.jsdelivr.net/$file" | jq -r .updated) || live=""
+            echo "CDN serves: ${live:-nothing}, expected: $expected"
+            if [ "$live" = "$expected" ]; then
+              # Other CDN servers may have picked up the old file again before
+              # jsDelivr itself saw the new one, so purge once more.
+              if purge; then
+                echo "✓ CDN is up to date"
+              else
+                echo "::warning::Last CDN purge failed, some users may get old rates for up to 12 hours"
+              fi
+              exit 0
+            fi
+          done
+          echo "::warning::CDN still serves old rates, it will refresh within 12 hours"

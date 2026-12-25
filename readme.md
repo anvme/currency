@@ -152,6 +152,7 @@ https://cdn.jsdelivr.net/gh/anvme/currency@main/symbols.json
 
 ## 💡 Pro Tips
 
+- **In browsers, use `fetch(url, { cache: 'no-cache' })`**. jsDelivr tells browsers to keep the file for 7 days, so without it your users may see old rates. The browser then checks for a new version each time, and only downloads the file again if it changed
 - **Cache responses** locally to reduce API calls
 - **Implement retry logic** for production applications
 - **Monitor the `updated` field** to ensure data freshness
